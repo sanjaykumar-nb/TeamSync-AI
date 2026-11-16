@@ -75,6 +75,9 @@ class CoordinatorOutput(BaseModel):
     specialist_outputs: dict[str, dict] = {}
     merged_recommendations: list[AgentRecommendation] = []
     next_actions: list[str] = []
+    # What this run cost and what the grounding check did, measured on this
+    # project rather than quoted from the paper. See services/research_metrics.
+    research_metrics: dict = {}
 
 
 class ReviewTrioInput(BaseModel):

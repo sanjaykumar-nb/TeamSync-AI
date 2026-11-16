@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { AgentRecommendation, AgentRun, GraphFinding, RecommendedAction, RiskLevel } from "@/types"
+import { ResearchPanel } from "./research-panel"
 
 const RISK_STYLES: Record<RiskLevel, { badge: string; icon: string }> = {
   low: { badge: "bg-success-subtle text-success-strong border border-success/20", icon: "text-success" },
@@ -219,6 +220,7 @@ export function AgentRunPanel({
 
   return (
     <div className="space-y-6">
+      {output.research_metrics && <ResearchPanel metrics={output.research_metrics} />}
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">

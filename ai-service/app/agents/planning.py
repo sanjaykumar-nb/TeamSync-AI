@@ -41,4 +41,5 @@ class PlanningAgent(BaseAgent[PlanningInput, PlanningOutput]):
             output_model=PlanningOutput,
             finding_ids=input_data.finding_ids,
             fallback=lambda: self.fallback.planning_analysis(input_data),
+            agent_name="planning",
         )

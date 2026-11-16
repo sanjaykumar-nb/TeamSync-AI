@@ -16,6 +16,10 @@ from app.agents.frontend_review import FrontendAgent
 from app.agents.backend_review import BackendAgent
 from app.agents.ai_ml_review import AIMLAgent
 from app.graph import ProjectSnapshot, max_level
+from time import perf_counter
+
+from app.graph.subgraph import SubgraphSelector
+from app.services.research_metrics import build as research_build, start_tally
 from app.services.graph_pipeline import (
     build_graph,
     build_planning_input,
@@ -75,7 +79,14 @@ class CoordinatorAgent(BaseAgent[CoordinatorInput, CoordinatorOutput]):
         run_review = "review" in scope
 
         snapshot = self._load_snapshot(input_data)
+
+        # Time the deterministic core separately: the claim is that computing
+        # risk from the graph is cheap enough to run on every change, and the
+        # panel shows the figure for this project rather than the paper's.
+        tally = start_tally()
+        _t0 = perf_counter()
         graph, analysis = build_graph(snapshot)
+        _build_ms = (perf_counter() - _t0) * 1000
 
         specialist_outputs: dict[str, AgentOutput] = {}
 
@@ -129,7 +140,27 @@ class CoordinatorAgent(BaseAgent[CoordinatorInput, CoordinatorOutput]):
         confidences = [o.confidence for o in specialist_outputs.values() if hasattr(o, "confidence")]
         overall_confidence = sum(confidences) / len(confidences) if confidences else 0.5
 
+        witness_text, witness_nodes = None, None
+        try:
+            witness = SubgraphSelector().select(graph, analysis.findings)
+            witness_text, witness_nodes = witness.render(), len(witness.node_ids)
+        except Exception:  # a witness is evidence for the panel, never load-bearing
+            pass
+
+        metrics = research_build(
+            snapshot=snapshot,
+            witness_text=witness_text,
+            witness_nodes=witness_nodes,
+            timings_ms={"graph_build_and_metrics": _build_ms},
+            tally=tally,
+            specialist_outputs={
+                k: (v.model_dump() if hasattr(v, "model_dump") else v)
+                for k, v in specialist_outputs.items()
+            },
+        )
+
         return CoordinatorOutput(
+            research_metrics=metrics,
             project_id=input_data.project_id,
             overall_summary=(
                 f"Analysis complete for project {input_data.project_id}. "

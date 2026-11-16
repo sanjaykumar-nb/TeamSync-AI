@@ -36,4 +36,5 @@ class WorkloadIntelligenceAgent(BaseAgent[WorkloadIntelInput, WorkloadIntelOutpu
             output_model=WorkloadIntelOutput,
             finding_ids=input_data.finding_ids,
             fallback=lambda: self.fallback.workload_intel_analysis(input_data),
+            agent_name="workload",
         )

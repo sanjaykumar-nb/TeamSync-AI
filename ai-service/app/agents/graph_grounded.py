@@ -14,8 +14,9 @@ from typing import Callable, Optional, TypeVar
 
 from pydantic import BaseModel
 
-from app.graph.grounding import drop_ungrounded
+from app.graph.grounding import check_grounding, drop_ungrounded, extract_references
 from app.llm.client import GroqClient
+from app.services.research_metrics import record_grounding, record_path
 
 OutputT = TypeVar("OutputT", bound=BaseModel)
 
@@ -27,6 +28,7 @@ async def run_graph_grounded(
     output_model: type[OutputT],
     finding_ids: Optional[list[str]],
     fallback: Callable[[], OutputT],
+    agent_name: str = "specialist",
 ) -> OutputT:
     """Call the LLM, ground its citations, and fall back on any failure.
 
@@ -47,7 +49,15 @@ async def run_graph_grounded(
             output_schema=output_model.model_json_schema(),
         )
         if finding_ids is not None:
+            # Count before stripping: the product shows how many citations the
+            # model proposed and how many survived the check, which is the
+            # claim in Section III-C made visible rather than asserted.
+            proposed = len(extract_references(response))
+            dropped = len(check_grounding(response, finding_ids))
+            record_grounding(agent_name, proposed, dropped)
             response = drop_ungrounded(response, finding_ids)
+        record_path(agent_name, "language model")
         return output_model(**response)
     except Exception:
+        record_path(agent_name, "deterministic fallback")
         return fallback()

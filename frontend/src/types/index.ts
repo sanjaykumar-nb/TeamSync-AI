@@ -201,6 +201,37 @@ export interface AgentOutput {
   [key: string]: unknown
 }
 
+/** What one analysis cost and what the grounding check did, measured on this
+ *  project during the run. Produced by the AI service; see
+ *  ai-service/app/services/research_metrics.py. Optional because runs recorded
+ *  before this existed do not carry it. */
+export interface ResearchMetrics {
+  task_count: number
+  witness: {
+    nodes: number | null
+    hops: number
+    max_neighbours_per_seed: number
+    max_nodes: number
+  }
+  prompt: {
+    estimator: string
+    graph_grounded_tokens?: number
+    naive_full_dataset_tokens?: number
+    reduction_factor?: number
+    saved_tokens?: number
+  }
+  deterministic_core_ms: Record<string, number>
+  narration_path: Record<string, string>
+  grounding?: {
+    model_was_called: boolean
+    citations_proposed: number
+    citations_kept: number
+    citations_dropped: number
+    by_agent: Record<string, { proposed: number; dropped: number }>
+    note: string
+  }
+}
+
 export interface CoordinatorOutput {
   project_id: string
   overall_summary: string
@@ -209,6 +240,7 @@ export interface CoordinatorOutput {
   specialist_outputs: Record<string, AgentOutput>
   merged_recommendations: AgentRecommendation[]
   next_actions: string[]
+  research_metrics?: ResearchMetrics
 }
 
 export interface AgentRun {
